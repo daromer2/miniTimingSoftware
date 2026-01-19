@@ -1,0 +1,26 @@
+# Python bytecode
+__pycache__/
+*.py[cod]
+
+# Virtual envs
+.venv/
+venv/
+
+# Local secrets/config overrides
+config.py
+.env
+.env.*
+
+# Logs/exports
+*.log
+*.csv
+*.zip
+*.tar.gz
+*.tgz
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+

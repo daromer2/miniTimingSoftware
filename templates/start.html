@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Race Start Countdown</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            height: 100vh;
+            background-color: #f7f7f7;
+        }
+
+        #current-time {
+            font-size: 18vw;
+            font-weight: bold;
+            margin-bottom: 20px;
+        }
+
+        #next-racer {
+            font-size: 4vw;
+            margin-bottom: 10px;
+        }
+        #club {
+            font-size: 2vw;
+            margin-bottom: 10px;
+        }
+
+        #countdown {
+            font-size: 5vw;
+            color: #eb6d1e;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="current-time"></div>
+    <div id="next-racer">
+        {% if next_racer %}
+            Next: {{ next_racer.name }}
+        {% else %}
+            No more racers to start.
+        {% endif %}
+    </div>
+    <div id="club"></div>
+    <div id="countdown"></div>
+
+    <script>
+        let goTimeDelay = false;  // Flag to handle the 5-second delay for "Go time!"
+        let delayTimeout = null;  // Variable to store the timeout ID
+    
+        // Function to extract the time part (HH:MM:SS) from a datetime string
+        function extractTime(datetime) {
+            return datetime.split(' ')[1];  // Extract the time portion from datetime
+        }
+    
+        function updateData() {
+            if (goTimeDelay) {
+                // Skip the fetch/update for 5 seconds if it's "Go time!"
+                return;
+            }
+    
+            fetch('/start-data')
+                .then(response => response.json())
+                .then(data => {
+                    // Display only the time portion (HH:MM:SS) of the current time
+                    document.getElementById('current-time').innerHTML = extractTime(data.current_time);
+    
+                    if (data.next_racer) {
+                        document.getElementById('next-racer').innerHTML = 'Next: ' + data.next_racer + ' (' + data.next_bib + ')';
+                        document.getElementById('club').innerHTML = '' + data.club;
+    
+                        // Parse the full datetime for countdown calculations
+                        let nextStartTime = new Date(data.next_start_time).getTime();
+                        let currentTime = new Date().getTime();  // Use current full time for accuracy
+                        let countdownTime = Math.floor((nextStartTime - currentTime) / 1000);
+    
+                        // Countdown logic
+                        if (countdownTime > 0) {
+                            document.getElementById('countdown').innerHTML = countdownTime + ' seconds until start';
+                        } else {
+                            // Show "Go time!" for 5 seconds before refreshing again
+                            document.getElementById('countdown').innerHTML = 'Go time!';
+                            goTimeDelay = true;  // Set the flag to delay the next update
+                            
+                            // Clear any previous timeout to avoid conflicts
+                            if (delayTimeout) {
+                                clearTimeout(delayTimeout);
+                            }
+                            
+                            // Set a 5-second timeout to resume updates after showing "Go time!"
+                            delayTimeout = setTimeout(() => {
+                                goTimeDelay = false;  // Resume updates after 5 seconds
+                            }, 5000);  // Delay for 5 seconds
+                        }
+                    } else {
+                        document.getElementById('next-racer').innerHTML = 'No more racers to start.';
+                        document.getElementById('countdown').innerHTML = '';
+                    }
+                });
+        }
+    
+        // Update the page every second
+        setInterval(updateData, 1000);
+    </script>
+    
+</body>
+</html>

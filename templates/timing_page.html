@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Race Timing</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.0/socket.io.js"></script>
+</head>
+<a href="/result">Result</a> | <a href="/manage">Manager</a>| <a href="/start">Start Clock</a>| <a href="/racers">Import/Export</a>
+<body>
+    <div id="log-bar">
+        <ul id="log">
+            <li>Race timing started</li>
+        </ul>
+    </div>
+
+    <div id="filter-bar" style="margin: 20px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <div>
+          <label>Show Status:</label>
+          <label><input type="checkbox" class="status-filter" value="not_started" checked> Not Started</label>
+          <label><input type="checkbox" class="status-filter" value="started" checked> Started</label>
+          <label><input type="checkbox" class="status-filter" value="finished" checked> Finished</label>
+        </div>
+        <div>
+        <label>Class:</label>
+        {% for class_name in class_names %}
+          <label style="margin-left: 10px;"><input type="checkbox" class="class-filter" value="{{ class_name }}" checked> {{ class_name }}</label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div id="racers-container">
+        {% for racer_data in racers_data %}
+        {% set status = 'not_started' if racer_data.start_dt and racer_data.start_dt > current_time else ('finished' if racer_data.end_dt else ('started' if racer_data.start_dt else 'not_started')) %}
+
+
+        <div class="racer-box racer-entry"
+             id="racer-{{racer_data.racer.bib}}"
+             data-status="{{ status }}"
+             data-class="{{ racer_data.racer.class_name }}"
+             style="background-color: {{ 'lightbrown' if status == 'not_started' else racer_data.color }}">
+      
+            <h1>{{ racer_data.racer.bib }}</h1>
+            <p>{{ racer_data.racer.name }}</p>
+            <p class="laps">Laps: {{ racer_data.lap_done }}/{{ racer_data.racer.laps }}</p>
+      
+            {% if racer_data.racer.starttime %}
+                <p class="start-time">Start Time: {{ racer_data.racer.starttime }}</p>
+                {% if racer_data.racer.endtime %}
+                    <p class="end-time">Finish time: {{ racer_data.racer.endtime }}</p>
+                {% else %}
+                    {% if racer_data.start_dt and racer_data.start_dt > current_time %}
+                        <p class="countdown" data-future="{{ racer_data.racer.starttime }}">Countdown: --:--</p>
+                        <button type="button" onclick="forceStart({{ racer_data.racer.bib }})">Force start participant</button>
+                    {% else %}
+                        <p class="elapsed-time" data-start="{{ racer_data.racer.starttime }}">Elapsed Time: --:--</p>
+                    {% endif %}
+                {% endif %}
+            {% else %}
+                <p class="start-time">Not started</p>
+                <p class="countdown" data-future="{{ racer_data.racer.starttime }}">Countdown: --:--</p>
+                
+            {% endif %}
+      
+        </div>
+        {% endfor %}
+    </div>
+
+    <script>
+        // var socket = io.connect('https://' + document.domain + ':' + location.port);
+
+
+        function updateURLFilters() {
+            const selectedStatuses = Array.from(document.querySelectorAll('.status-filter:checked')).map(cb => cb.value);
+            const selectedClasses = Array.from(document.querySelectorAll('.class-filter:checked')).map(cb => cb.value);
+            const params = new URLSearchParams();
+
+            selectedStatuses.forEach(status => params.append('status', status));
+            selectedClasses.forEach(cls => params.append('class', cls));
+
+            const newUrl = window.location.pathname + '?' + params.toString();
+            window.history.replaceState({}, '', newUrl);
+        }
+
+        window.addEventListener('load', () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const statusParams = urlParams.getAll('status');
+            const classParams = urlParams.getAll('class');
+
+            // Restore or default status filters
+            document.querySelectorAll('.status-filter').forEach(cb => {
+                cb.checked = statusParams.length === 0 || statusParams.includes(cb.value);
+            });
+
+            // Restore or default class filters
+            document.querySelectorAll('.class-filter').forEach(cb => {
+                cb.checked = classParams.length === 0 || classParams.includes(cb.value);
+            });
+
+            applyFilters();
+        });
+
+        window.addEventListener('load', applyFilters);
+            function applyFilters() {
+            const selectedStatuses = Array.from(document.querySelectorAll('.status-filter:checked')).map(cb => cb.value);
+            const selectedClasses = Array.from(document.querySelectorAll('.class-filter:checked')).map(cb => cb.value);
+            document.querySelectorAll('.racer-entry').forEach(entry => {
+                const status = entry.dataset.status;
+                const cls = entry.dataset.class;
+                if (selectedStatuses.includes(status) && selectedClasses.includes(cls)) {
+                entry.style.display = '';
+                } else {
+                entry.style.display = 'none';
+                }
+            });
+            }
+
+            Array.from(document.querySelectorAll('.status-filter')).forEach(cb => cb.addEventListener('change', () => {
+                updateURLFilters();
+                applyFilters();
+            }));
+                Array.from(document.querySelectorAll('.class-filter')).forEach(cb => cb.addEventListener('change', () => {
+                updateURLFilters();
+                applyFilters();
+            }));
+
+            function updateCountdowns() {
+                document.querySelectorAll('.countdown').forEach(function (countdownEl) {
+                    var future = new Date(countdownEl.getAttribute('data-future'));
+                    var now = new Date();
+                    var diffMs = future - now;
+                    const box = countdownEl.closest('.racer-box');
+
+                    if (diffMs > 0) {
+                    var minutes = Math.floor(diffMs / 60000);
+                    var seconds = Math.floor((diffMs % 60000) / 1000);
+                    countdownEl.textContent = "Countdown: " + (minutes < 10 ? "0" : "") + minutes + ":" + (seconds < 10 ? "0" : "") + seconds;
+                    } else {
+                        countdownEl.remove();
+                        const startTime = box.querySelector('.start-time')?.textContent.replace("Start Time: ", "") || future.toISOString();
+                        const elapsed = document.createElement('p');
+                        elapsed.className = 'elapsed-time';
+                        elapsed.setAttribute('data-start', startTime);
+                        elapsed.textContent = "Elapsed Time: --:--";
+                        box.appendChild(elapsed);
+                        box.style.backgroundColor = 'yellow';
+                        box.dataset.status = 'started';
+                        box.querySelector('button')?.remove();
+                    }
+                });
+                }
+
+            setInterval(updateCountdowns, 1000);
+    
+        // Function to update elapsed time for all racers
+        function updateElapsedTime() {
+            document.querySelectorAll('.elapsed-time').forEach(function (elapsedElement) {
+                var startTime = elapsedElement.getAttribute('data-start');
+                var finishTime = elapsedElement.getAttribute('data-finish');
+
+                // If there's a finish time, stop counting elapsed time and show finish time
+                if (finishTime) {
+                    elapsedElement.textContent = "Finish Time: " + finishTime;
+                } else if (startTime) {
+                    var startDate = new Date(startTime);
+                    var now = new Date();
+                    var elapsedMs = now - startDate;
+
+                    // Convert to minutes and seconds
+                    var minutes = Math.floor(elapsedMs / 60000);
+                    var seconds = Math.floor((elapsedMs % 60000) / 1000);
+
+                    // Format elapsed time
+                    var formattedTime = (minutes < 10 ? "0" : "") + minutes + ":" + (seconds < 10 ? "0" : "") + seconds;
+
+                    // Update the elapsed time in the racer box
+                    elapsedElement.textContent = "Elapsed Time: " + formattedTime;
+                }
+            });
+        }
+
+        // Call the elapsed time update function every second
+        setInterval(updateElapsedTime, 1000);
+    
+        // Log updates from the server
+        // socket.on('log', function(data) {
+        //     var logBar = document.getElementById('log');
+        //     var newLogItem = document.createElement('li');
+        //     newLogItem.textContent = data.message;
+        //     logBar.appendChild(newLogItem);
+
+        //     // Only keep the last 5 log messages
+        //     var logItems = logBar.getElementsByTagName('li');
+        //     if (logItems.length > 5) {
+        //         logBar.removeChild(logItems[0]); // Remove the oldest log item
+        //     }
+        // });
+    
+        // Handle clicks on racer boxes
+    // Handle clicks on racer boxes and update only the clicked racer
+    document.querySelectorAll('.racer-box').forEach(function (box) {
+        box.addEventListener('click', function () {
+            const bib = this.id.split('-')[1];
+            const status = this.dataset.status;
+
+            // Only allow lap updates if the participant is currently started
+            if (status === 'started') {
+            fetch('/update_racer', {
+                method: 'POST',
+                headers: {
+                'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ bib: bib })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                updateRacerBox(data.racer);
+                } else {
+                console.error("Error updating racer:", data.message);
+                }
+            });
+            }
+        });
+        });
+    
+        // Function to update the racer box dynamically
+        function updateRacerBox(racer) {
+            console.log(racer)
+            
+            var racerBox = document.getElementById('racer-' + racer.bib);
+
+            // Update laps display
+            var lapsElement = racerBox.querySelector('.laps');
+            lapsElement.textContent = "Laps: " + racer.lap_done + "/" + racer.laps;
+            // Update the start and end times
+            racerBox.setAttribute('data-start', racer.starttime || "");
+            racerBox.setAttribute('data-finish', racer.endtime || "");
+            // Set the background color based on race status
+            if (racer.endtime) {
+                racerBox.style.backgroundColor = 'green';  // Racer finished
+            } else if (racer.starttime) {
+                racerBox.style.backgroundColor = 'yellow';  // Racer in progress
+            } else {
+                racerBox.style.backgroundColor = 'grey';  // Racer not started
+            }
+
+            // Update the start time and show it under the racer name
+            var startTimeElement = racerBox.querySelector('.start-time');
+            if (racer.starttime) {
+                startTimeElement.textContent = "Start Time: " + racer.starttime;
+            } else {
+                startTimeElement.textContent = "Not started";
+            }
+
+            // If the race has started, show the elapsed time
+            var elapsedTimeElement = racerBox.querySelector('.elapsed-time');
+            if (racer.starttime && !racer.endtime) {
+                elapsedTimeElement.textContent = "Elapsed Time: --:--";  // Placeholder to be updated dynamically
+                elapsedTimeElement.setAttribute('data-start', racer.starttime);
+            } else if (racer.endtime) {
+                console.log("Finish Time: " + racer.endtime)
+                elapsedTimeElement.textContent = "Finish Time: " + racer.endtime;
+            } else {
+                elapsedTimeElement.textContent = "";
+            }
+        }
+    
+        // Update boxes dynamically when the server sends racer data
+        socket.on('update_racers', function (data) {
+            var racersContainer = document.getElementById('racers-container');
+            racersContainer.innerHTML = ''; // Clear existing racers
+
+            data.forEach(function (racer) {
+                // Create a new box for each racer
+                var racerBox = document.createElement('div');
+                racerBox.className = 'racer-box';
+                racerBox.id = 'racer-' + racer.bib;
+
+                // Add racer attributes
+                racerBox.setAttribute('data-start', racer.starttime || "");
+                racerBox.setAttribute('data-finish', racer.endtime || "");
+                racerBox.setAttribute('data-laps', racer.laps);
+
+                // Create racer BIB, name, start time, and elapsed time elements
+                var bibElement = document.createElement('h1');
+                bibElement.textContent = racer.bib;
+
+                var nameElement = document.createElement('p');
+                nameElement.textContent = racer.name;
+
+                var startTimeElement = document.createElement('p');
+                startTimeElement.className = 'start-time';
+                startTimeElement.textContent = racer.starttime ? "Start Time: " + racer.starttime : "";
+
+                var elapsedTimeElement = document.createElement('p');
+                elapsedTimeElement.className = 'elapsed-time';
+
+                racerBox.appendChild(bibElement);
+                racerBox.appendChild(nameElement);
+                racerBox.appendChild(startTimeElement);
+                racerBox.appendChild(elapsedTimeElement);
+                racersContainer.appendChild(racerBox);
+
+                // Set the background color based on race status
+                if (racer.endtime) {
+                    racerBox.style.backgroundColor = 'green';
+                } else if (racer.starttime) {
+                    racerBox.style.backgroundColor = 'yellow';
+                } else {
+                    racerBox.style.backgroundColor = 'grey';
+                }
+            });
+        });
+
+
+
+        function forceStart(bib) {
+            fetch('/force_start', {
+                method: 'POST',
+                headers: {
+                'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ bib: bib })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    const box = document.getElementById(`racer-${bib}`);
+                    box.querySelector('.start-time').textContent = "Start Time: " + data.starttime;
+                    box.querySelector('.countdown')?.remove();
+                    box.querySelector('button')?.remove();
+
+                    const elapsed = document.createElement('p');
+                    elapsed.className = 'elapsed-time';
+                    elapsed.setAttribute('data-start', data.starttime);
+                    elapsed.textContent = "Elapsed Time: --:--";
+                    box.appendChild(elapsed);
+                    box.style.backgroundColor = 'yellow';
+                    box.dataset.status = 'started';
+                } else {
+                    alert("Failed to force start");
+                }
+            });
+            }
+    </script>
+    
+    
+</body>
+</html>

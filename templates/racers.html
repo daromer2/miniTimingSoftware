@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Racer Import/Export</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+</head>
+<a href="/result">Result</a> | <a href="/manage">Manager</a>| <a href="/start">Start Clock</a>| <a href="/racers">Import/Export</a>
+<body>
+    <h1>Import Racers</h1>
+    <form method="POST" enctype="multipart/form-data">
+        <input type="file" name="file" accept=".csv" required>
+        <button type="submit">Import CSV</button>
+    </form>
+
+    <h2>Export Racers</h2>
+    <a href="{{ url_for('export_racers') }}">Download CSV</a>
+
+    <h2>Current Racers</h2>
+    <table border="1">
+        <thead>
+            <tr>
+                <th>Name</th><th>Class</th><th>Laps</th><th>Bib</th><th>Club</th><th>Start</th><th>End</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for r in racers %}
+            <tr>
+                <td>{{ r.name }}</td>
+                <td>{{ r.class_name }}</td>
+                <td>{{ r.laps }}</td>
+                <td>{{ r.bib }}</td>
+                <td>{{ r.club }}</td>
+                <td>{{ r.starttime }}</td>
+                <td>{{ r.endtime }}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</body>
+</html>

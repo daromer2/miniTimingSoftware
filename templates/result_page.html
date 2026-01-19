@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Race Results</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+        }
+        #settings {
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        #column-layout {
+            margin-left: 20px;
+        }
+        .class-box {
+            border: 1px solid #ccc;
+            margin: 20px;
+            padding: 20px;
+            background-color: #f9f9f9;
+        }
+        .class-box h2 {
+            text-align: center;
+            background-color: #eb6d1e; /* Updated color */
+            color: white;
+            padding: 10px;
+        }
+        .racer-list {
+            list-style-type: none;
+            padding: 0;
+        }
+        .racer-list li {
+            padding: 10px;
+            border-bottom: 1px solid #ccc;
+            display: flex;
+            justify-content: space-between;
+        }
+        .racer-list li:last-child {
+            border-bottom: none;
+        }
+        .position {
+            font-weight: bold;
+            width: 50px;
+        }
+        .racer-name {
+            flex-grow: 1;
+        }
+        .finish-time {
+            width: 250px;
+            text-align: right;
+        }
+        .time-diff {
+            color: #555;
+            font-size: 0.9em;
+        }
+
+        /* Styles for columns */
+        .columns-1 .class-box {
+            width: 100%;
+        }
+        .columns-2 .class-box {
+            width: 45%;
+            float: left;
+        }
+        .columns-3 .class-box {
+            width: 30%;
+            float: left;
+        }
+    </style>
+</head>
+<body>
+    <a href="/">Go back...</a>
+
+
+    <div id="settings">
+        <!-- Auto-refresh toggle -->
+        <label>
+            <input type="checkbox" id="auto-refresh"> Auto-refresh every 20 seconds
+        </label>
+
+        <!-- Column layout selection -->
+        <div id="column-layout">
+            <label for="columns">Columns:</label>
+            <select id="columns">
+                <option value="1">1 Column</option>
+                <option value="2">2 Columns</option>
+                <option value="3">3 Columns</option>
+            </select>
+        </div>
+    </div>
+    
+    <div id="results-container" class="columns-1">
+        {% for class_name, racers in class_results.items() %}
+        <div class="class-box">
+            <h2>{{ class_name }}</h2>
+            <ul class="racer-list">
+                {% for racer in racers %}
+                    <li>
+                        <div class="position">
+                            {% if racer.position and class_name not in ["Flickor 9-10år", "Pojkar 9-10år"] %}
+                                {{ racer.position }} <!-- Show position for finished racers if not in restricted classes -->
+                            {% endif %}
+                        </div>
+                        <div class="racer-name">
+                            <strong>({{ racer.racer.bib }})</strong> {{ racer.racer.name }} - {{ racer.racer.club }}
+                            {% if not racer.finished %}
+                                <small>(lap {{ racer.lap_count }}/{{ racer.racer.laps }})</small>
+                            {% endif %}
+                        </div>
+                        <div class="finish-time">
+                            {% if racer.finished %}
+                            {{ racer.total_time|format_duration }}
+                            {% if racer.time_diff and class_name not in ["Flickor 9-10år", "Pojkar 9-10år"] %}
+                                <span class="time-diff">
+                                    (+{{ racer.time_diff|format_duration }})
+                                </span>
+                            {% endif %}
+                        {% else %}
+                            {% if racer.racer.starttime %}
+                                Startar: {{ racer.racer.starttime }}
+                            {% else %}
+                                Not Started
+                            {% endif %}
+                        {% endif %}
+                        </div>
+                    </li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endfor %}
+    </div>
+    
+
+    <script>
+        // Auto-refresh logic
+        var autoRefreshCheckbox = document.getElementById('auto-refresh');
+        var autoRefreshInterval;
+
+        // Load saved auto-refresh state from localStorage
+        var savedAutoRefresh = localStorage.getItem('auto-refresh');
+        if (savedAutoRefresh === 'true') {
+            autoRefreshCheckbox.checked = true;
+            autoRefreshInterval = setInterval(function() {
+                window.location.reload();
+            }, 20000); // 20 seconds
+        }
+
+        autoRefreshCheckbox.addEventListener('change', function() {
+            if (this.checked) {
+                localStorage.setItem('auto-refresh', 'true');
+                autoRefreshInterval = setInterval(function() {
+                    window.location.reload();
+                }, 20000); // 20 seconds
+            } else {
+                localStorage.setItem('auto-refresh', 'false');
+                clearInterval(autoRefreshInterval);
+            }
+        });
+
+        // Handle column layout changes
+        var columnsSelect = document.getElementById('columns');
+        var resultsContainer = document.getElementById('results-container');
+
+        // Load saved column layout from localStorage (if available)
+        var savedColumns = localStorage.getItem('columns');
+        if (savedColumns) {
+            columnsSelect.value = savedColumns;
+            resultsContainer.className = 'columns-' + savedColumns;
+        }
+
+        columnsSelect.addEventListener('change', function() {
+            var selectedValue = this.value;
+            resultsContainer.className = 'columns-' + selectedValue;
+
+            // Save the selected column layout to localStorage
+            localStorage.setItem('columns', selectedValue);
+        });
+
+        // Remember column layout when auto-refresh occurs
+        window.addEventListener('load', function() {
+            if (autoRefreshCheckbox.checked) {
+                autoRefreshInterval = setInterval(function() {
+                    window.location.reload();
+                }, 20000); // 20 seconds
+            }
+        });
+    </script>
+
+</body>
+</html>

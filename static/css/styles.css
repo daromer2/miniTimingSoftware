@@ -1,0 +1,49 @@
+body {
+    font-family: Arial, sans-serif;
+}
+
+#log-bar {
+    background-color: #f1f1f1;
+    padding: 10px;
+    border-bottom: 1px solid #ccc;
+}
+
+#log {
+    list-style-type: none;
+    margin: 0;
+    padding: 0;
+}
+
+#racers-container {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-around;
+}
+
+.racer-box {
+    width: 200px;
+    height: 270px;
+    border: 1px solid #ccc;
+    margin: 10px;
+    padding: 10px;
+    text-align: center;
+    background-color: #f9f9f9;
+}
+
+.racer-box h1 {
+    font-size: 2.5em;
+    margin-top: 5px;
+}
+
+.racer-box p {
+    font-size: 1.2em; /* General font size for name and bib */
+}
+
+/* Smaller font for laps, start time, and elapsed time */
+.racer-box .laps,
+.racer-box .start-time,
+.racer-box .end-time,
+.racer-box .elapsed-time {
+    font-size: 0.9em;
+    margin-top: 5px;
+}

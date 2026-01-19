@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Participants</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f9f9f9;
+            margin: 0;
+            padding: 20px;
+        }
+        h1, h2, h3 {
+            color: #333;
+        }
+        form {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+        }
+        input, button {
+            padding: 10px;
+            margin-bottom: 10px;
+            width: 100%;
+            max-width: 300px;
+        }
+        button {
+            background-color: #007BFF;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .participant-container {
+            background-color: white;
+            border: 1px solid #ddd;
+            padding: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+        .participant-details {
+            margin-bottom: 10px;
+        }
+        .lap-times {
+            margin-top: 10px;
+        }
+        .lap-times ul {
+            list-style-type: disc;
+            padding-left: 20px;
+        }
+        .delete-btn {
+            background-color: #dc3545;
+            color: white;
+            border: none;
+            cursor: pointer;
+            padding: 5px 10px;
+            margin-top: 10px;
+        }
+        .delete-btn:hover {
+            background-color: #c82333;
+        }
+    </style>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+
+</head>
+<body>
+    <a href="/">Go back...</a>
+
+    <h1>Manage Participants</h1>
+
+    <!-- Form for adding a new participant -->
+    <form method="POST" action="{{ url_for('manage_participants') }}">
+        <label for="name">Name:</label>
+        <input type="text" id="name" name="name" required><br>
+
+        <label for="class_name">Class:</label>
+        <input type="text" id="class_name" name="class_name" required><br>
+
+        <label for="laps">Laps:</label>
+        <input type="number" id="laps" name="laps" required><br>
+
+        <label for="bib">BIB Number:</label>
+        <input type="number" id="bib" name="bib" required><br>
+
+        <label for="club">Club:</label>
+        <input type="text" id="club" name="club"><br>
+
+        <label for="starttime">Start Time (optional):</label>
+        <input type="datetime-local" id="starttime" name="starttime">
+        <label for="seconds">Seconds:</label>
+        <input type="number" id="seconds" name="seconds" min="0" max="59" value="0"><br>
+
+        <button type="submit">Add Participant</button>
+    </form>
+
+    <h2>Existing Participants</h2>
+    {% for racer_data in racers_data %}
+    <div class="participant-container">
+        <div class="participant-details">
+            <strong>{{ racer_data.racer.name }}</strong> <br>
+            <span>Class: {{ racer_data.racer.class_name }}</span> <br>
+            <span>Laps: {{ racer_data.racer.laps }}</span> <br>
+            <span>BIB: {{ racer_data.racer.bib }}</span> <br>
+            <span>Club: {{ racer_data.racer.club }}</span> <br>
+            <span>Start Time: {{ racer_data.racer.starttime or 'N/A' }}</span> <br>
+            <span>End Time: {{ racer_data.racer.endtime or 'N/A' }}</span> <br>
+        </div>
+
+        <!-- Display lap times as a list -->
+        <div class="lap-times">
+            <h3>Mellantider (Lap Times):</h3>
+            <ul>
+                {% for lap_time in racer_data.lap_times %}
+                <li>{{ lap_time.timestamp }}</li>
+                {% else %}
+                <li>No lap times recorded</li>
+                {% endfor %}
+            </ul>
+        </div>
+
+        <!-- Delete button -->
+        <form method="POST" action="{{ url_for('delete_racer', racer_id=racer_data.racer.id) }}">
+            <button class="delete-btn" type="submit">Delete Participant</button>
+        </form>
+    </div>
+    {% endfor %}
+
+</body>
+</html>
